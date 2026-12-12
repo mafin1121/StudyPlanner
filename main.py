@@ -5,13 +5,13 @@ import logic
 from tkcalendar import DateEntry
 from datetime import date, timedelta
 
-editing_title: str | None = None
+editing_title: str | None = None #使用semaphore避免競爭不可共用資源deadlock
 
 #顯示編輯區
 def show_edit(title):
 
     global editing_title
-    editing_title = title
+    editing_title = title #設定semaphore
     for widget in bottom_frame.winfo_children(): #刪除原本編輯區
     
         widget.destroy()
@@ -61,31 +61,33 @@ def show_edit(title):
     def edit(title) -> None:
 
         global editing_title
+        #獲取輸入資訊
         subject = edit_subject_entry.get().strip()
         Dday = logic.count_days(edit_Dday_entry.get_date())
         esti_hours = edit_esti_entry.get().strip()
         priority = edit_priority_combobox.get()
-        if not(not subject or not esti_hours or int(Dday) < 0 or not logic.is_validHours(esti_hours)):
+        if not(not subject or not esti_hours or int(Dday) < 0 or not logic.is_validHours(esti_hours)): #防呆
+            #編輯字典
             logic.config_e(title, "subject", subject)
             logic.config_e(title, "Dday", Dday)
             logic.config_e(title, "esti_hours", esti_hours)
             logic.config_e(title, "priority", priority)
-            bot_error_label.configure(text = "")
-            editing_title = None
+            editing_title = None #關閉semaphore
             for widget in bottom_frame.winfo_children(): #刪除編輯區
                 
                 widget.destroy()
-            show_sorted_tasks()
-        else:
+            show_sorted_tasks() #重新排序
+        else: #錯誤訊息
             bot_error_label.configure(text = "輸入格式錯誤或是截止日期已超過 請檢察輸入後重新嘗試", font = ("Microsoft JhengHei", 12), foreground = "#bb2828")
-    
+
+    #取消按鈕功能
     def cancel() -> None:
 
         global editing_title
         for widget in bottom_frame.winfo_children(): #刪除編輯區
                         
             widget.destroy()
-        editing_title = None
+        editing_title = None #關閉semaphore
 
     done_button = ttk.Button(edit_button_frame, text = "完成", style = "Default.TButton", command = lambda: edit(title))
     cancel_button = ttk.Button(edit_button_frame, text = "取消", style = "Default.TButton", command = cancel)
@@ -93,15 +95,15 @@ def show_edit(title):
     cancel_button.pack(side = "left", padx = (0, 8))
     done_button.pack(side = "left")
     
-#刪除任務並重整待辦區
+#刪除按鈕功能
 def delete(title: str) -> None:
 
-    if title == editing_title:
+    if title == editing_title: #如果semaphore指示開啟 拒絕存取
 
         return
     else:
-        logic.remove_Task(title)
-        show_sorted_tasks()
+        logic.remove_Task(title) #在資料庫移除該任務
+        show_sorted_tasks() #重新排序
 
 #顯示排列後的待辦
 def show_sorted_tasks() -> None:
@@ -112,59 +114,57 @@ def show_sorted_tasks() -> None:
          widget.destroy()
     for i, title in enumerate(sequence): #創造任務卡片
 
-        if logic.check_e(title, "completed") != True:
-            cardfont = ("Microsoft JhengHei", 13, "bold")
+        cardfont = ("Microsoft JhengHei", 13, "bold")
 
-            #frame
-            card = ttk.LabelFrame(cards_frame, text = title, padding = 16, width = 500)
-            button_frame = ttk.Frame(card)
-            card.grid(row = i + 1, column = 0, padx = 8, pady = 8, sticky = "nsew")
-            button_frame.grid(row = 0, column = 1, padx = (4, 0), pady = 0, sticky = "ne")
+        #frame
+        card = ttk.LabelFrame(cards_frame, text = title, padding = 16, width = 500)
+        button_frame = ttk.Frame(card)
+        card.grid(row = i + 1, column = 0, padx = 8, pady = 8, sticky = "nsew")
+        button_frame.grid(row = 0, column = 1, padx = (4, 0), pady = 0, sticky = "ne")
 
-            #label
-            card_subject_label = ttk.Label(card, text = f"科目: {logic.check_e(title, 'subject')}", font = cardfont)
-            card_Dday_label = ttk.Label(card, text = f"截止日期: {logic.check_e(title, 'Dday')} 天", font = cardfont)
-            card_estihours_label = ttk.Label(card, text = f"預估時長: {logic.check_e(title, 'esti_hours')} 小時", font = cardfont)
-            card_subject_label.grid(row = 0, column = 0, padx = 8, pady = 8, sticky = "w")
-            card_Dday_label.grid(row = 1, column = 0, padx = 8, pady = 8)
-            card_estihours_label.grid(row = 1, column = 1, padx = 8, pady = 8)
+        #label
+        card_subject_label = ttk.Label(card, text = f"科目: {logic.check_e(title, 'subject')}", font = cardfont)
+        card_Dday_label = ttk.Label(card, text = f"截止日期: {logic.check_e(title, 'Dday')} 天", font = cardfont)
+        card_estihours_label = ttk.Label(card, text = f"預估時長: {logic.check_e(title, 'esti_hours')} 小時", font = cardfont)
+        card_subject_label.grid(row = 0, column = 0, padx = 8, pady = 8, sticky = "w")
+        card_Dday_label.grid(row = 1, column = 0, padx = 8, pady = 8)
+        card_estihours_label.grid(row = 1, column = 1, padx = 8, pady = 8)
 
-            #button
-            edit_button = ttk.Button(button_frame, text = "✎",style = "Small.TButton", command = lambda t = title: show_edit(t))
-            delete_button = ttk.Button(button_frame, text = "✕",style = "Small.TButton", command = lambda t = title: delete(t))
+        #button
+        edit_button = ttk.Button(button_frame, text = "✎",style = "Small.TButton", command = lambda t = title: show_edit(t))
+        delete_button = ttk.Button(button_frame, text = "✕",style = "Small.TButton", command = lambda t = title: delete(t))
 
-            edit_button.grid(row = 0, column = 0, padx = 2)
-            delete_button.grid(row = 0, column = 1, padx = 2)
+        edit_button.grid(row = 0, column = 0, padx = 2)
+        delete_button.grid(row = 0, column = 1, padx = 2)
 
-            #checkbox
-            def on_check(title: str, var: tk.BooleanVar) -> None:
+        #checkbox
+        #打勾時更新資料庫
+        def on_check(title: str, var: tk.BooleanVar) -> None:
 
-                value = bool(var.get())
-                var.set(value)
-                logic.config_e(title, "completed", value)
-            
-            checkvar = tk.BooleanVar(value = False)
-            checkbox = ttk.Checkbutton(button_frame, variable = checkvar, command = lambda t = title, v = checkvar: on_check(t, v))
-            checkbox.state(["!alternate"])
-
-            checkbox.grid(row = 0, column = 2, padx = 2)
-
-            #configuration
-            card.columnconfigure(1, weight = 1)
+            value = bool(var.get()) #獲取打勾狀態
+            var.set(value)
+            logic.config_e(title, "completed", value) #修改資料庫
         
-        else:
-            continue
+        checkvar = tk.BooleanVar(value = False)
+        checkbox = ttk.Checkbutton(button_frame, variable = checkvar, command = lambda t = title, v = checkvar: on_check(t, v))
+        checkbox.state(["!alternate"]) #避免"-"狀態
+
+        checkbox.grid(row = 0, column = 2, padx = 2)
+
+        #configuration
+        card.columnconfigure(1, weight = 1)
 
 #獲取輸入任務資料
 def get_task_entry() -> None:
 
+    #獲取輸入資訊
     title = title_entry.get().strip()
     subject = subject_entry.get().strip()
     Dday = logic.count_days(Dday_entry.get_date())
     esti_hours = esti_hours_entry.get().strip()
     prior = prior_combobox.get()
-    if not(not title or not subject or not esti_hours or int(Dday) < 0 or not logic.is_validHours(esti_hours)):
-        logic.add_Task(title, subject, Dday, esti_hours, prior)
+    if not(not title or not subject or not esti_hours or int(Dday) < 0 or not logic.is_validHours(esti_hours)): #防呆
+        logic.add_Task(title, subject, Dday, esti_hours, prior) #於資料庫加入任務
         show_sorted_tasks() #重新排序
         #初始化
         title_entry.delete(0, "end")
@@ -173,7 +173,7 @@ def get_task_entry() -> None:
         esti_hours_entry.delete(0, "end")
         prior_combobox.set("中")
         top_error_label.configure(text = "")
-    else:
+    else: #錯誤訊息
         top_error_label.configure(text = "輸入格式錯誤或是截止日期已超過 請檢察輸入後重新嘗試", font = ("Microsoft JhengHei", 12), foreground = "#bb2828")
 
 #讓待辦區隨加入卡片伸長/縮短
@@ -184,24 +184,23 @@ def on_cards_configure(event):
 #滑鼠捲動
 def on_mousescroll(event):
 
-    top, bottom = canva.yview()
-    steps = int(-1 * (event.delta / 120))
+    top, bottom = canva.yview() #得到上限下限
+    steps = int(-1 * (event.delta / 120)) #設定滑鼠捲動量
     if steps < 0 and top <= 0.0: #檢查是否已達頂部
         return
     if steps > 0 and bottom >= 1.0: #檢查是否已達底部
         return
-    canva.yview_scroll(steps, "units")
+    canva.yview_scroll(steps, "units") #執行捲動
 
 #window settings
 window = tk.Tk()
-sv_ttk.set_theme("dark")
+sv_ttk.set_theme("dark") #使用sv_ttk的dark主題
 window.geometry("1280x720")
 window.title("study planner")
 
 default_font = ("Microsoft JhengHei", 15, "bold")
 entry_width = 18
 style = ttk.Style()
-style.configure("TLabelframe.Label", font = ("Microsoft JhengHei", 18, "bold"))
 
 #frames
 side_frame = ttk.Labelframe(window, text = "待辦事項", padding = 16, width = 500)
@@ -225,7 +224,7 @@ canva.grid(row = 0, column = 0, sticky = "nsew")
 scrollbar.grid(row = 0, column = 2, sticky = "ns")
 
 canva_window = canva.create_window((0, 0), window = cards_frame, anchor = "nw")
-cards_frame.bind("<Configure>", on_cards_configure)
+cards_frame.bind("<Configure>", on_cards_configure) #綁定event發生時執行指令
 canva.bind_all("<MouseWheel>", on_mousescroll)
 
 cards_frame.columnconfigure(0, weight = 1)
@@ -257,7 +256,7 @@ Dday_entry = DateEntry(
     )
 esti_hours_entry = ttk.Entry(top_frame, width = entry_width)
 prior_combobox = ttk.Combobox(top_frame, values = ["低", "中", "高"], state = "readonly", font = default_font, width = entry_width)
-prior_combobox.set("中")
+prior_combobox.set("中") #預設value為"中"
 
 title_entry.grid(row = 0, column = 1, padx = 8, pady = 8, sticky = "ew")
 subject_entry.grid(row = 1, column = 1, padx = 8, pady = 8, sticky = "ew")
@@ -279,7 +278,8 @@ window.rowconfigure(0, weight = 1)
 window.rowconfigure(1, weight = 1)
 style.configure("Small.TButton", font = ("Microsoft JhengHei", 8), padding = (4, 2))
 style.configure("Default.TButton", font = default_font, padding = (4, 2))
+style.configure("TLabelframe.Label", font = ("Microsoft JhengHei", 18, "bold"))
 
-show_sorted_tasks()
+show_sorted_tasks() #呼叫上次關閉時的資料
 
 window.mainloop()
