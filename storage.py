@@ -2,7 +2,7 @@ import json
 import sys
 from pathlib import Path
 
-#找到與storage.pyc或是exe檔同資料夾中的tasks.json檔案位子
+#找到與storage.py或是exe檔同資料夾中的tasks.json檔案位子
 if getattr(sys, "frozen", False):
     BASE_DIR = Path(sys.executable).resolve().parent
 else:

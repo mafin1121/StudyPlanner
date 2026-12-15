@@ -66,7 +66,7 @@ def show_edit(title):
         Dday = logic.count_days(edit_Dday_entry.get_date())
         esti_hours = edit_esti_entry.get().strip()
         priority = edit_priority_combobox.get()
-        if not(not subject or not esti_hours or int(Dday) < 0 or not logic.is_validHours(esti_hours)): #防呆
+        if not(not subject or not esti_hours or int(Dday) <= 0 or not logic.is_validHours(esti_hours)): #防呆
             #編輯字典
             logic.config_e(title, "subject", subject)
             logic.config_e(title, "Dday", Dday)
@@ -163,7 +163,7 @@ def get_task_entry() -> None:
     Dday = logic.count_days(Dday_entry.get_date())
     esti_hours = esti_hours_entry.get().strip()
     prior = prior_combobox.get()
-    if not(not title or not subject or not esti_hours or int(Dday) < 0 or not logic.is_validHours(esti_hours)): #防呆
+    if not(not title or not subject or not esti_hours or int(Dday) <= 0 or not logic.is_validHours(esti_hours)): #防呆
         logic.add_Task(title, subject, Dday, esti_hours, prior) #於資料庫加入任務
         show_sorted_tasks() #重新排序
         #初始化
